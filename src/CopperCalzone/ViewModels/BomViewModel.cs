@@ -59,6 +59,7 @@ public sealed partial class BomViewModel : ObservableObject
     [ObservableProperty]
     private string _showingBomLabel = "Showing 0 items";
 
+    private bool _suppressPlacedNotification;
     private bool _suppressSelectionCallback;
 
     [ObservableProperty]
@@ -68,9 +69,8 @@ public sealed partial class BomViewModel : ObservableObject
     private int _totalComponentCount;
 
     public event Action<IReadOnlyList<string>, string?>? FootprintHighlightRequested;
-    public event Action<IReadOnlySet<string>>? PlacedFootprintsChanged;
 
-    private bool _suppressPlacedNotification;
+    public event Action<IReadOnlySet<string>>? PlacedFootprintsChanged;
 
     public ObservableCollection<BomItemViewModel> FilteredBomItems { get; } = [];
     public bool IsBomFilterAll => BomActiveFilter == "all";
@@ -139,6 +139,22 @@ public sealed partial class BomViewModel : ObservableObject
         FootprintHighlightRequested?.Invoke([], null);
     }
 
+    public HashSet<string> GetPlacedFootprintRefs()
+    {
+        var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in _allBomItems)
+        {
+            if (item.IsPlaced)
+            {
+                foreach (var r in item.References)
+                {
+                    placed.Add(r);
+                }
+            }
+        }
+        return placed;
+    }
+
     public void LoadBom(PcbBoard board)
     {
         var padsByRef = board.Pads
@@ -203,6 +219,11 @@ public sealed partial class BomViewModel : ObservableObject
         SelectedBomComponentIndex = (SelectedBomComponentIndex + 1) % SelectedBomItem.References.Count;
         SelectedComponentRef = SelectedBomItem.References[SelectedBomComponentIndex];
         FootprintHighlightRequested?.Invoke(SelectedBomItem.References, SelectedComponentRef);
+    }
+
+    public void NotifyPlacedFootprintsChanged()
+    {
+        PlacedFootprintsChanged?.Invoke(GetPlacedFootprintRefs());
     }
 
     [RelayCommand]
@@ -357,27 +378,6 @@ public sealed partial class BomViewModel : ObservableObject
         {
             NotifyPlacedFootprintsChanged();
         }
-    }
-
-    public HashSet<string> GetPlacedFootprintRefs()
-    {
-        var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in _allBomItems)
-        {
-            if (item.IsPlaced)
-            {
-                foreach (var r in item.References)
-                {
-                    placed.Add(r);
-                }
-            }
-        }
-        return placed;
-    }
-
-    public void NotifyPlacedFootprintsChanged()
-    {
-        PlacedFootprintsChanged?.Invoke(GetPlacedFootprintRefs());
     }
 
     partial void OnBomSearchQueryChanged(string value) => ApplyBomFilters();

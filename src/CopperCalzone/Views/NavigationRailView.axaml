@@ -26,7 +26,7 @@
             </Transitions>
         </Border.Transitions>
 
-        <Grid Margin="0,12,0,16" RowDefinitions="Auto,*">
+        <Grid Margin="0,12,0,16" RowDefinitions="Auto,*,Auto">
 
             <!--  1. Rail Toggle Menu Button  -->
             <Grid Grid.Row="0" Margin="12,0,12,12">
@@ -339,7 +339,15 @@
                 </Button>
 
 
-                <!--  Destination 4: Settings  -->
+            </StackPanel>
+
+            <!--  3. Bottom-Anchored Destination: Settings  -->
+            <StackPanel
+                      Grid.Row="2"
+                      Margin="8,0"
+                      VerticalAlignment="Bottom">
+
+                <!--  Destination 5: Settings  -->
                 <!--  Collapsed Item  -->
                 <Button
                           Width="64"

@@ -1,4 +1,4 @@
-﻿using CopperCalzone.Models;
+using CopperCalzone.Models;
 using Octokit;
 using System.Text.Json;
 
@@ -18,25 +18,44 @@ public class GitHubAuthService
     private GitHubClient? _client;
     private GitHubAuthState? _currentAuthState;
 
-    public GitHubAuthState? CurrentAuthState => _currentAuthState;
-    public bool IsAuthenticated => _currentAuthState != null && !string.IsNullOrWhiteSpace(_currentAuthState.AccessToken);
-    public GitHubClient Client => _client ??= CreateClient();
-
     public event Action<bool>? AuthStateChanged;
 
+    public GitHubClient Client => _client ??= CreateClient();
+    public GitHubAuthState? CurrentAuthState => _currentAuthState;
+    public bool IsAuthenticated => _currentAuthState != null && !string.IsNullOrWhiteSpace(_currentAuthState.AccessToken);
     public GitHubAuthService()
     {
         _client = CreateClient();
     }
 
-    private GitHubClient CreateClient()
+    public async Task LogoutAsync()
     {
-        var client = new GitHubClient(new ProductHeaderValue(ProductHeader));
-        if (_currentAuthState != null && !string.IsNullOrWhiteSpace(_currentAuthState.AccessToken))
+        _currentAuthState = null;
+        _client = new GitHubClient(new ProductHeaderValue(ProductHeader));
+        try
         {
-            client.Credentials = new Credentials(_currentAuthState.AccessToken);
+            if (File.Exists(AuthStorageFile))
+            {
+                File.Delete(AuthStorageFile);
+            }
         }
-        return client;
+        catch
+        {
+            // Ignore deletion failures
+        }
+
+        AuthStateChanged?.Invoke(false);
+        await Task.CompletedTask;
+    }
+
+    public async Task<OauthDeviceFlowResponse> StartDeviceFlowAsync(CancellationToken cancellationToken = default)
+    {
+        var request = new OauthDeviceFlowRequest(DefaultClientId)
+        {
+            Scopes = { "repo", "read:org", "read:user" }
+        };
+
+        return await Client.Oauth.InitiateDeviceFlow(request, cancellationToken);
     }
 
     public async Task<bool> TryRestoreSessionAsync()
@@ -70,16 +89,6 @@ public class GitHubAuthService
             await LogoutAsync();
             return false;
         }
-    }
-
-    public async Task<OauthDeviceFlowResponse> StartDeviceFlowAsync(CancellationToken cancellationToken = default)
-    {
-        var request = new OauthDeviceFlowRequest(DefaultClientId)
-        {
-            Scopes = { "repo", "read:org", "read:user" }
-        };
-
-        return await Client.Oauth.InitiateDeviceFlow(request, cancellationToken);
     }
 
     public async Task<GitHubAuthState> WaitForTokenAsync(OauthDeviceFlowResponse flow, CancellationToken cancellationToken = default)
@@ -123,23 +132,13 @@ public class GitHubAuthService
         }
     }
 
-    public async Task LogoutAsync()
+    private GitHubClient CreateClient()
     {
-        _currentAuthState = null;
-        _client = new GitHubClient(new ProductHeaderValue(ProductHeader));
-        try
+        var client = new GitHubClient(new ProductHeaderValue(ProductHeader));
+        if (_currentAuthState != null && !string.IsNullOrWhiteSpace(_currentAuthState.AccessToken))
         {
-            if (File.Exists(AuthStorageFile))
-            {
-                File.Delete(AuthStorageFile);
-            }
+            client.Credentials = new Credentials(_currentAuthState.AccessToken);
         }
-        catch
-        {
-            // Ignore deletion failures
-        }
-
-        AuthStateChanged?.Invoke(false);
-        await Task.CompletedTask;
+        return client;
     }
 }

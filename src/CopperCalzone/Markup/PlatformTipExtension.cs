@@ -24,4 +24,3 @@ public sealed class PlatformTipExtension : MarkupExtension
             : BaseText;
     }
 }
-
